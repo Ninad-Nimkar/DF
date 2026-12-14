@@ -1,0 +1,27 @@
+com.focusguard.app
+color ic_launcher_background
+drawable ic_launcher_foreground
+drawable ic_launcher_monochrome
+mipmap ic_launcher
+mipmap ic_launcher_round
+string accessibility_service_description
+string accessibility_service_label
+string app_name
+string app_tagline
+string block_shorts_description
+string block_shorts_title
+string blocked_today_label
+string blocked_today_resets
+string debug_mode_description
+string debug_mode_title
+string open_accessibility_settings
+string privacy_note
+string restricted_settings_body
+string restricted_settings_title
+string service_off
+string service_off_detail
+string service_on
+string service_on_detail
+style Theme_Focus
+xml accessibility_service_config
+xml data_extraction_rules

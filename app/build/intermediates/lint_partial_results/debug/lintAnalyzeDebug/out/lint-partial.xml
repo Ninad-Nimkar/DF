@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 9.2.1" type="partial_results">
+    <map id="UnsafeImplicitIntentLaunch">
+            <map id="actionsSent">
+                    <map id="android.settings.ACCESSIBILITY_SETTINGS (used to start an activity)">
+                        <location id="0"
+                            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/focusguard/app/ui/HomeScreen.kt"
+                            line="77"
+                            column="43"
+                            startOffset="3205"
+                            endLine="77"
+                            endColumn="89"
+                            endOffset="3251"/>
+                    </map>
+            </map>
+    </map>
+    <map id="UnsafeIntentLaunch">
+            <map id="unprotected">
+                <entry
+                    name="com.focusguard.app.MainActivity"
+                    boolean="true"/>
+            </map>
+    </map>
+    <map id="UnusedResources">
+        <entry
+            name="model"
+            string="color[ic_launcher_background(U)],drawable[ic_launcher_foreground(U),ic_launcher_monochrome(U)],mipmap[ic_launcher(U),ic_launcher_round(U)],string[app_name(U),accessibility_service_label(U),app_tagline(U),accessibility_service_description(U),service_on(U),service_off(U),service_on_detail(U),service_off_detail(U),open_accessibility_settings(U),block_shorts_title(U),block_shorts_description(U),debug_mode_title(U),debug_mode_description(U),blocked_today_label(U),blocked_today_resets(U),restricted_settings_title(U),restricted_settings_body(U),privacy_note(U)],style[Theme_Focus(U)],xml[data_extraction_rules(U),accessibility_service_config(U)];3^0^1^2,4^0^1^2,19^8;;;"/>
+    </map>
+
+</incidents>
