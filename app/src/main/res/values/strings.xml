@@ -22,10 +22,10 @@
     <string name="debug_mode_description">Write the view tree, matched rules, and overlay events to Logcat under FocusGuardDump.</string>
 
     <string name="stats_title">Stats</string>
-    <string name="blocked_today">Today</string>
-    <string name="blocked_this_week">This week</string>
-    <string name="time_saved_today">Saved today</string>
-    <string name="time_saved_this_week">Saved this week</string>
+    <string name="blocked_today">Blocked today</string>
+    <string name="blocked_this_week">Blocked this week</string>
+    <string name="time_saved_today">Time saved today</string>
+    <string name="time_saved_this_week">Time saved this week</string>
     <string name="stats_week_note">“This week” means the last 7 days, including today.</string>
     <string name="duration_hours_minutes">%1$d h %2$d min</string>
     <string name="duration_minutes_seconds">%1$d min %2$d sec</string>
