@@ -3,7 +3,7 @@
     <string name="app_tagline">A quiet blocker for YouTube Shorts.</string>
 
     <string name="accessibility_service_label">Focus Shorts blocker</string>
-    <string name="accessibility_service_description">Focus watches only YouTube and Instagram for the Shorts player, and presses Back once when Shorts opens. It does not change either app.</string>
+    <string name="accessibility_service_description">Focus watches only YouTube and Instagram. It presses Back when the YouTube Shorts player opens and can optionally cover the Shorts shelf. It does not change either app.</string>
 
     <string name="service_on">Accessibility service is on</string>
     <string name="service_off">Accessibility service is off</string>
@@ -13,11 +13,13 @@
 
     <string name="block_shorts_title">Block YouTube Shorts</string>
     <string name="block_shorts_description">Press Back once when the Shorts player opens. Normal videos and the home feed are left alone.</string>
+    <string name="cover_shorts_shelf_title">Cover Shorts shelf</string>
+    <string name="cover_shorts_shelf_description">Experimental. Covers the Shorts shelf on Home and related videos. Leave off for V1 behavior.</string>
     <string name="pause_blocking_title">Pause blocking for 15 minutes</string>
     <string name="pause_blocking_description">Temporarily stop the automatic Back so you can watch a Short.</string>
     <string name="pause_remaining">Paused — %1$s remaining</string>
     <string name="debug_mode_title">Debug mode</string>
-    <string name="debug_mode_description">Write the YouTube/Instagram view tree to Logcat under FocusGuardDump.</string>
+    <string name="debug_mode_description">Write the view tree, matched rules, and overlay events to Logcat under FocusGuardDump.</string>
 
     <string name="stats_title">Stats</string>
     <string name="blocked_today">Today</string>

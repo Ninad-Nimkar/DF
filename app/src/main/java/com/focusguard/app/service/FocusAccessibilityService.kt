@@ -5,6 +5,10 @@ package com.focusguard.app.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -13,6 +17,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.focusguard.app.data.FocusPreferences
 import com.focusguard.app.data.FocusSettings
 import com.focusguard.app.debug.NodeTreeDumper
+import com.focusguard.app.rules.Rules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,23 +26,44 @@ import kotlinx.coroutines.launch
 
 class FocusAccessibilityService : AccessibilityService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val handlers: Map<String, AppHandler> =
-        listOf(YouTubeHandler(), InstagramHandler()).associateBy { it.packageName }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val youtubeHandler = YouTubeHandler()
+    private val instagramHandler = InstagramHandler()
+    private val handlers: Map<String, AppHandler> = mapOf(
+        youtubeHandler.packageName to youtubeHandler,
+        instagramHandler.packageName to instagramHandler,
+    )
+    private val shelfOverlay by lazy { ShortsShelfOverlay(this) }
 
     @Volatile
     private var settings = FocusSettings()
 
-    private var lastDumpAt = 0L
+    // Main-thread event-loop state.
+    private var scanScheduled = false
+    private var pendingPackage: String? = null
+    private var pendingEventType = 0
+    private var lastScanAt = 0L
     private var lastBackAt = 0L
     private var waitingForShortsToClose = false
     private var consecutiveBacks = 0
     private var backLimitLogged = false
+    private var lastDumpAt = 0L
+    private var lastRuleLogAt = 0L
+    private var overlayWatchdogScheduled = false
+
+    private val scanRunnable = Runnable { runScheduledScan() }
+    private val overlayWatchdogRunnable = Runnable { runOverlayWatchdog() }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         serviceScope.launch {
             FocusPreferences.settings(this@FocusAccessibilityService).collect { updated ->
                 settings = updated
+                if (!updated.coverShortsShelf) {
+                    mainHandler.post {
+                        hideOverlayIfShowing("cover toggle is off", updated.debugMode)
+                    }
+                }
             }
         }
     }
@@ -45,93 +71,292 @@ class FocusAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val packageName = event.packageName?.toString() ?: return
-        val handler = handlers[packageName] ?: return
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-        ) {
+        if (packageName !in handlers) return
+        if (!isSupportedEventType(event.eventType)) return
+
+        val current = settings
+        if (!current.debugMode && !current.blockYoutubeShorts && !current.coverShortsShelf) {
             return
         }
 
-        val root = rootInActiveWindow ?: return
+        pendingPackage = packageName
+        pendingEventType = event.eventType
+        scheduleScan()
+    }
+
+    private fun isSupportedEventType(eventType: Int): Boolean =
+        eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+
+    /**
+     * Coalesces bursts of scroll/content events to one scan per [SCAN_INTERVAL_MS].
+     * The last event is always processed because every event reschedules the trailing work.
+     * This keeps overlay movement (and tree walks) bounded while remaining responsive.
+     */
+    private fun scheduleScan() {
+        if (scanScheduled) return
+        val delayMs = (SCAN_INTERVAL_MS - (SystemClock.uptimeMillis() - lastScanAt))
+            .coerceAtLeast(0L)
+        scanScheduled = true
+        mainHandler.postDelayed(scanRunnable, delayMs)
+    }
+
+    private fun runScheduledScan() {
+        scanScheduled = false
+        lastScanAt = SystemClock.uptimeMillis()
+        val packageName = pendingPackage ?: return
+        pendingPackage = null
+        handleScan(packageName, pendingEventType)
+    }
+
+    private fun handleScan(packageName: String, eventType: Int) {
+        val current = settings
+        val root = rootInActiveWindow
+        if (root == null) {
+            hideOverlayIfShowing("active window unavailable", current.debugMode)
+            return
+        }
+
         try {
-            if (root.packageName?.toString() != packageName) return
+            if (root.packageName?.toString() != packageName) {
+                hideOverlayIfShowing(
+                    "active window is not $packageName",
+                    current.debugMode,
+                )
+                return
+            }
 
-            val current = settings
             val now = SystemClock.uptimeMillis()
-
-            if (current.debugMode && now - lastDumpAt >= DEBUG_DUMP_INTERVAL_MS) {
-                lastDumpAt = now
-                NodeTreeDumper.dump(root, packageName, event.eventType)
-            }
-
-            if (!current.blockYoutubeShorts || current.isPaused()) {
-                waitingForShortsToClose = false
-                return
-            }
-
-            // A real pause between Shorts episodes clears the burst counter. This is a
-            // time-based reset, not a timer, so it needs no background work.
-            if (lastBackAt != 0L && now - lastBackAt >= BACK_BURST_RESET_MS) {
-                consecutiveBacks = 0
-                backLimitLogged = false
-            }
-
-            if (!handler.shouldBlock(root)) {
-                // Seeing any non-Shorts screen (or Instagram) re-arms blocking.
-                waitingForShortsToClose = false
-                return
-            }
-
-            val cooldownElapsed = lastBackAt == 0L || now - lastBackAt >= BACK_COOLDOWN_MS
-            if (waitingForShortsToClose || !cooldownElapsed) return
-
-            // V1's episode latch can still be defeated if the previous screen is also a
-            // Shorts screen and a non-Shorts frame is observed between Backs. Cap the
-            // burst so a misdetected navigation stack cannot receive Back indefinitely.
-            if (consecutiveBacks >= MAX_CONSECUTIVE_BACKS) {
-                waitingForShortsToClose = true
-                return
-            }
-
-            // One Back per Shorts episode. Do not retry while the player is still on screen,
-            // otherwise a slow transition or a failed back press could walk the user out of YouTube.
-            waitingForShortsToClose = true
-            lastBackAt = now
-            val wentBack = performGlobalAction(GLOBAL_ACTION_BACK)
-            Log.i(TAG, "Shorts detected in $packageName; GLOBAL_ACTION_BACK=$wentBack")
-            if (wentBack) {
-                consecutiveBacks++
-                if (consecutiveBacks >= MAX_CONSECUTIVE_BACKS && !backLimitLogged) {
-                    backLimitLogged = true
-                    Log.w(
-                        TAG,
-                        "Consecutive Back limit ($MAX_CONSECUTIVE_BACKS) reached; " +
-                            "suppressing further Back actions for " +
-                            "${BACK_BURST_RESET_MS / 1_000}s",
-                    )
-                }
-                serviceScope.launch {
-                    FocusPreferences.incrementBlockedToday(applicationContext)
-                }
+            when (packageName) {
+                Rules.INSTAGRAM_PACKAGE -> handleInstagram(root, eventType, current, now)
+                Rules.YOUTUBE_PACKAGE -> handleYouTube(root, eventType, current, now)
             }
         } catch (error: RuntimeException) {
             Log.e(TAG, "Accessibility event could not be handled", error)
+            hideOverlayIfShowing("accessibility handling error", current.debugMode)
         } finally {
-            recycle(root)
+            root.recycle()
         }
+    }
+
+    private fun handleInstagram(
+        root: AccessibilityNodeInfo,
+        eventType: Int,
+        current: FocusSettings,
+        now: Long,
+    ) {
+        if (current.debugMode) maybeDumpTree(root, Rules.INSTAGRAM_PACKAGE, eventType, now)
+        waitingForShortsToClose = false
+        hideOverlayIfShowing("Instagram is active", current.debugMode)
+    }
+
+    private fun handleYouTube(
+        root: AccessibilityNodeInfo,
+        eventType: Int,
+        current: FocusSettings,
+        now: Long,
+    ) {
+        val debug = current.debugMode
+        val blockingActive = current.blockYoutubeShorts && !current.isPaused()
+        val coverActive = current.coverShortsShelf
+
+        if (debug) maybeDumpTree(root, Rules.YOUTUBE_PACKAGE, eventType, now)
+
+        if (!debug && !blockingActive && !coverActive) {
+            waitingForShortsToClose = false
+            hideOverlayIfShowing("blocking and cover are inactive", debug = false)
+            return
+        }
+
+        val detection = youtubeHandler.detect(
+            root = root,
+            detectShorts = debug || blockingActive || coverActive,
+            detectShelf = debug || coverActive,
+        )
+        if (debug) logMatchesIfDue(detection, now)
+
+        val onShorts = detection.isOnShorts
+        if (!coverActive) {
+            hideOverlayIfShowing("cover toggle is off", debug)
+        } else if (onShorts) {
+            hideOverlayIfShowing("Shorts player is on screen", debug)
+        } else {
+            val shelfMatch = detection.shortsShelf
+            if (shelfMatch == null) {
+                hideOverlayIfShowing("Shorts shelf not found", debug)
+            } else if (shelfOverlay.showOrUpdate(shelfMatch.bounds, debug)) {
+                scheduleOverlayWatchdog()
+            } else {
+                cancelOverlayWatchdog()
+            }
+        }
+
+        if (!blockingActive) {
+            waitingForShortsToClose = false
+            return
+        }
+
+        // A real pause between Shorts episodes clears the burst counter. This is a
+        // time-based reset, not a timer, so it needs no background work.
+        if (lastBackAt != 0L && now - lastBackAt >= BACK_BURST_RESET_MS) {
+            consecutiveBacks = 0
+            backLimitLogged = false
+        }
+
+        if (!onShorts) {
+            waitingForShortsToClose = false
+            return
+        }
+
+        val cooldownElapsed = lastBackAt == 0L || now - lastBackAt >= BACK_COOLDOWN_MS
+        if (waitingForShortsToClose || !cooldownElapsed) return
+
+        if (consecutiveBacks >= MAX_CONSECUTIVE_BACKS) {
+            waitingForShortsToClose = true
+            return
+        }
+
+        val matchedRule = detection.shortsPlayer ?: detection.shortsTab ?: return
+        waitingForShortsToClose = true
+        lastBackAt = now
+        val wentBack = performGlobalAction(GLOBAL_ACTION_BACK)
+        Log.i(
+            TAG,
+            "Shorts detected rule=${matchedRule.ruleName}; GLOBAL_ACTION_BACK=$wentBack",
+        )
+        if (wentBack) {
+            consecutiveBacks++
+            if (consecutiveBacks >= MAX_CONSECUTIVE_BACKS && !backLimitLogged) {
+                backLimitLogged = true
+                Log.w(
+                    TAG,
+                    "Consecutive Back limit ($MAX_CONSECUTIVE_BACKS) reached; " +
+                        "suppressing further Back actions for " +
+                        "${BACK_BURST_RESET_MS / 1_000}s",
+                )
+            }
+            serviceScope.launch {
+                FocusPreferences.incrementBlockedToday(applicationContext)
+            }
+        }
+    }
+
+    private fun maybeDumpTree(
+        root: AccessibilityNodeInfo,
+        packageName: String,
+        eventType: Int,
+        now: Long,
+    ) {
+        if (now - lastDumpAt < DEBUG_DUMP_INTERVAL_MS) return
+        lastDumpAt = now
+        NodeTreeDumper.dump(root, packageName, eventType)
+    }
+
+    /**
+     * Debug-only rule trace. Throttled to the same cadence as the tree dump so a scroll
+     * burst cannot flood Logcat; the first match after a quiet period is logged with the
+     * matched rule, view ID/detail, and the node's screen bounds.
+     */
+    private fun logMatchesIfDue(detection: YouTubeDetection, now: Long) {
+        if (detection.shortsPlayer == null &&
+            detection.shortsTab == null &&
+            detection.shortsShelf == null
+        ) {
+            return
+        }
+        if (now - lastRuleLogAt < DEBUG_DUMP_INTERVAL_MS) return
+        lastRuleLogAt = now
+        detection.shortsPlayer?.let { logMatch("player", it) }
+        detection.shortsTab?.let { logMatch("tab", it) }
+        detection.shortsShelf?.let { logMatch("shelf", it) }
+    }
+
+    private fun logMatch(kind: String, match: RuleMatch) {
+        Log.d(
+            NodeTreeDumper.TAG,
+            "rule matched kind=$kind rule=${match.ruleName}" +
+                " viewId=${match.viewId ?: "-"}" +
+                " detail=${match.detail}" +
+                " bounds=${match.bounds.toShortString()}",
+        )
+    }
+
+    private fun hideOverlayIfShowing(reason: String, debug: Boolean) {
+        cancelOverlayWatchdog()
+        if (shelfOverlay.isShowing) {
+            shelfOverlay.hide(reason, debug)
+        }
+    }
+
+    private fun scheduleOverlayWatchdog() {
+        if (overlayWatchdogScheduled) return
+        overlayWatchdogScheduled = true
+        mainHandler.postDelayed(overlayWatchdogRunnable, OVERLAY_WATCHDOG_INTERVAL_MS)
+    }
+
+    private fun cancelOverlayWatchdog() {
+        overlayWatchdogScheduled = false
+        mainHandler.removeCallbacks(overlayWatchdogRunnable)
+    }
+
+    /**
+     * The service only receives events from YouTube and Instagram (see the XML package
+     * filter), so a launcher/other-app transition produces no event here. While a cover is
+     * visible, this lightweight 100 ms watchdog checks only the active window's package.
+     * It removes the overlay when YouTube is no longer active and does not walk the tree.
+     */
+    private fun runOverlayWatchdog() {
+        overlayWatchdogScheduled = false
+        if (!shelfOverlay.isShowing) return
+
+        val current = settings
+        if (!current.coverShortsShelf) {
+            hideOverlayIfShowing("cover toggle is off", current.debugMode)
+            return
+        }
+
+        val root = rootInActiveWindow
+        if (root == null) {
+            hideOverlayIfShowing("active window unavailable", current.debugMode)
+            return
+        }
+        val rootPackage = root.packageName?.toString()
+        root.recycle()
+        if (rootPackage != Rules.YOUTUBE_PACKAGE) {
+            hideOverlayIfShowing("left YouTube", current.debugMode)
+            return
+        }
+        scheduleOverlayWatchdog()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        shelfOverlay.refreshConfiguration()
     }
 
     override fun onInterrupt() {
         waitingForShortsToClose = false
+        hideOverlayIfShowing("service interrupted", settings.debugMode)
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        clearMainThreadWork("service unbound")
+        return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        clearMainThreadWork("service destroyed")
         serviceScope.cancel()
         super.onDestroy()
     }
 
-    private fun recycle(node: AccessibilityNodeInfo) {
-        node.recycle()
+    private fun clearMainThreadWork(reason: String) {
+        pendingPackage = null
+        scanScheduled = false
+        mainHandler.removeCallbacks(scanRunnable)
+        waitingForShortsToClose = false
+        hideOverlayIfShowing(reason, settings.debugMode)
     }
 
     companion object {
@@ -140,6 +365,8 @@ class FocusAccessibilityService : AccessibilityService() {
         private const val BACK_BURST_RESET_MS = 15_000L
         private const val MAX_CONSECUTIVE_BACKS = 3
         private const val DEBUG_DUMP_INTERVAL_MS = 800L
+        private const val SCAN_INTERVAL_MS = 32L
+        private const val OVERLAY_WATCHDOG_INTERVAL_MS = 100L
 
         /**
          * True when Focus is enabled in the system's accessibility service list.

@@ -122,6 +122,9 @@ fun FocusHomeScreen(serviceEnabled: Boolean) {
                 onBlockShortsChanged = { enabled ->
                     scope.launch { FocusPreferences.setBlockYoutubeShorts(context, enabled) }
                 },
+                onCoverShelfChanged = { enabled ->
+                    scope.launch { FocusPreferences.setCoverShortsShelf(context, enabled) }
+                },
                 onPauseChanged = { paused ->
                     scope.launch {
                         if (paused) {
@@ -254,6 +257,7 @@ private fun SettingsCard(
     isPaused: Boolean,
     pauseRemainingMs: Long,
     onBlockShortsChanged: (Boolean) -> Unit,
+    onCoverShelfChanged: (Boolean) -> Unit,
     onPauseChanged: (Boolean) -> Unit,
     onDebugModeChanged: (Boolean) -> Unit,
 ) {
@@ -266,6 +270,13 @@ private fun SettingsCard(
                 description = stringResource(R.string.block_shorts_description),
                 checked = settings.blockYoutubeShorts,
                 onCheckedChange = onBlockShortsChanged,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ToggleRow(
+                title = stringResource(R.string.cover_shorts_shelf_title),
+                description = stringResource(R.string.cover_shorts_shelf_description),
+                checked = settings.coverShortsShelf,
+                onCheckedChange = onCoverShelfChanged,
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ToggleRow(
@@ -557,7 +568,7 @@ private fun formatSavedTime(seconds: Long): String {
 }
 
 private fun formatCountdown(remainingMs: Long): String {
-    val totalSeconds = (remainingMs / 1_000L).coerceAtLeast(0L)
+    val totalSeconds = ((remainingMs + 999L) / 1_000L).coerceAtLeast(0L)
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
     return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
