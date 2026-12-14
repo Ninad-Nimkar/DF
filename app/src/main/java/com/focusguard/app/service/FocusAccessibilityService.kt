@@ -30,6 +30,8 @@ class FocusAccessibilityService : AccessibilityService() {
     private var lastDumpAt = 0L
     private var lastBackAt = 0L
     private var waitingForShortsToClose = false
+    private var consecutiveBacks = 0
+    private var backLimitLogged = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -62,9 +64,16 @@ class FocusAccessibilityService : AccessibilityService() {
                 NodeTreeDumper.dump(root, packageName, event.eventType)
             }
 
-            if (!current.blockYoutubeShorts) {
+            if (!current.blockYoutubeShorts || current.isPaused()) {
                 waitingForShortsToClose = false
                 return
+            }
+
+            // A real pause between Shorts episodes clears the burst counter. This is a
+            // time-based reset, not a timer, so it needs no background work.
+            if (lastBackAt != 0L && now - lastBackAt >= BACK_BURST_RESET_MS) {
+                consecutiveBacks = 0
+                backLimitLogged = false
             }
 
             if (!handler.shouldBlock(root)) {
@@ -76,6 +85,14 @@ class FocusAccessibilityService : AccessibilityService() {
             val cooldownElapsed = lastBackAt == 0L || now - lastBackAt >= BACK_COOLDOWN_MS
             if (waitingForShortsToClose || !cooldownElapsed) return
 
+            // V1's episode latch can still be defeated if the previous screen is also a
+            // Shorts screen and a non-Shorts frame is observed between Backs. Cap the
+            // burst so a misdetected navigation stack cannot receive Back indefinitely.
+            if (consecutiveBacks >= MAX_CONSECUTIVE_BACKS) {
+                waitingForShortsToClose = true
+                return
+            }
+
             // One Back per Shorts episode. Do not retry while the player is still on screen,
             // otherwise a slow transition or a failed back press could walk the user out of YouTube.
             waitingForShortsToClose = true
@@ -83,6 +100,16 @@ class FocusAccessibilityService : AccessibilityService() {
             val wentBack = performGlobalAction(GLOBAL_ACTION_BACK)
             Log.i(TAG, "Shorts detected in $packageName; GLOBAL_ACTION_BACK=$wentBack")
             if (wentBack) {
+                consecutiveBacks++
+                if (consecutiveBacks >= MAX_CONSECUTIVE_BACKS && !backLimitLogged) {
+                    backLimitLogged = true
+                    Log.w(
+                        TAG,
+                        "Consecutive Back limit ($MAX_CONSECUTIVE_BACKS) reached; " +
+                            "suppressing further Back actions for " +
+                            "${BACK_BURST_RESET_MS / 1_000}s",
+                    )
+                }
                 serviceScope.launch {
                     FocusPreferences.incrementBlockedToday(applicationContext)
                 }
@@ -110,6 +137,8 @@ class FocusAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "FocusGuard"
         private const val BACK_COOLDOWN_MS = 1_000L
+        private const val BACK_BURST_RESET_MS = 15_000L
+        private const val MAX_CONSECUTIVE_BACKS = 3
         private const val DEBUG_DUMP_INTERVAL_MS = 800L
 
         /**
