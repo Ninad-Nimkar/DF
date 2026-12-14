@@ -32,10 +32,6 @@ data class FocusSettings(
     val pauseUntilEpochMs: Long = 0L,
     val dailyCounts: Map<LocalDate, Int> = emptyMap(),
 ) {
-    /** Compatibility accessor used by the V1 counter UI. */
-    val blockedToday: Int
-        get() = dailyCounts[LocalDate.now()] ?: 0
-
     fun isPaused(nowMs: Long = System.currentTimeMillis()): Boolean =
         pauseUntilEpochMs > nowMs
 }
