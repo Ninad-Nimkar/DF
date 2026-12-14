@@ -14,6 +14,10 @@ object Rules {
     const val YOUTUBE_PACKAGE = "com.google.android.youtube"
     const val INSTAGRAM_PACKAGE = "com.instagram.android"
 
+    // ---------------------------------------------------------------------------------
+    // Shorts player (V1)
+    // ---------------------------------------------------------------------------------
+
     // CANDIDATES, VERIFY ON DEVICE.
     // One visible node with any of these resource IDs is enough to treat the screen as Shorts.
     val YOUTUBE_SHORTS_VIEW_IDS: Set<String> = setOf(
@@ -48,4 +52,55 @@ object Rules {
     // Example, only after verifying it on your device:
     // "com.google.android.youtube.shorts.ShortsPlayerView"
     val YOUTUBE_SHORTS_CLASS_NAME_SIGNALS: Set<String> = setOf()
+
+    // ---------------------------------------------------------------------------------
+    // Shorts bottom-tab fallback (V2)
+    // ---------------------------------------------------------------------------------
+
+    // CANDIDATES, VERIFY ON DEVICE.
+    // If the V1 player IDs are missing, Focus also treats a visible, SELECTED bottom-nav
+    // node with one of these IDs as being on the Shorts screen. The selected-state check is
+    // required so the unselected tab while browsing the home feed is not enough.
+    // Seeded from public YouTube Shorts filter identifiers, not verified against this build.
+    val YOUTUBE_SHORTS_TAB_VIEW_IDS: Set<String> = setOf(
+        "shorts_pivot_item",
+    )
+
+    // ---------------------------------------------------------------------------------
+    // Shorts shelf cover (V2, experimental)
+    // ---------------------------------------------------------------------------------
+
+    // CANDIDATES, VERIFY ON DEVICE.
+    // Container candidates for the horizontal Shorts shelf on the home feed and in the
+    // watch page's related section. Each visible candidate must also contain at least
+    // YOUTUBE_SHORTS_SHELF_MIN_SUPPORTING_NODES visible supporting nodes. If more than one
+    // valid candidate remains, Focus uses the largest one only when every other candidate
+    // is nested inside it; otherwise it treats detection as uncertain and shows no overlay.
+    // Seeded from public YouTube Shorts filter identifiers, not verified against this build.
+    val YOUTUBE_SHORTS_SHELF_VIEW_IDS: Set<String> = setOf(
+        "shorts_shelf",
+        "inline_shorts",
+        "shorts_grid",
+    )
+
+    // CANDIDATES, VERIFY ON DEVICE.
+    // Visible nodes that corroborate a shelf container. These are cells/children inside
+    // the shelf, not blocks to draw by themselves.
+    val YOUTUBE_SHORTS_SHELF_SUPPORTING_VIEW_IDS: Set<String> = setOf(
+        "shorts_video_cell",
+    )
+    const val YOUTUBE_SHORTS_SHELF_MIN_SUPPORTING_NODES = 1
+
+    // CANDIDATES, VERIFY ON DEVICE.
+    // Optional extra strong shelf signals. Keep empty unless a description/class has been
+    // confirmed to identify the whole shelf container and nothing else. The bottom-tab
+    // "Shorts" description is NOT player/shelf container evidence.
+    val YOUTUBE_SHORTS_SHELF_CONTENT_DESCRIPTION_SIGNALS: Set<String> = setOf()
+    val YOUTUBE_SHORTS_SHELF_CLASS_NAME_SIGNALS: Set<String> = setOf()
+
+    // Safety thresholds for the cover rectangle. These are heuristics, not selectors:
+    // reject obviously wrong bounds so Focus shows no overlay rather than covering the
+    // whole screen or a tiny fragment. Adjust only after verifying on a real phone.
+    const val YOUTUBE_SHORTS_SHELF_MIN_WIDTH_FRACTION = 0.4f
+    const val YOUTUBE_SHORTS_SHELF_MAX_HEIGHT_FRACTION = 0.65f
 }
