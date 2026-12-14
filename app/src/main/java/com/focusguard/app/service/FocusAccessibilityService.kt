@@ -48,7 +48,9 @@ class FocusAccessibilityService : AccessibilityService() {
     private var consecutiveBacks = 0
     private var backLimitLogged = false
     private var lastDumpAt = 0L
-    private var lastRuleLogAt = 0L
+    private var lastPlayerLogKey: String? = null
+    private var lastTabLogKey: String? = null
+    private var lastShelfLogKey: String? = null
     private var overlayWatchdogScheduled = false
 
     private val scanRunnable = Runnable { runScheduledScan() }
@@ -68,6 +70,9 @@ class FocusAccessibilityService : AccessibilityService() {
                     mainHandler.post {
                         hideOverlayIfShowing(reason, updated.debugMode)
                     }
+                }
+                if (!updated.debugMode) {
+                    mainHandler.post { resetRuleMatchLogState() }
                 }
             }
         }
@@ -180,7 +185,7 @@ class FocusAccessibilityService : AccessibilityService() {
             detectShorts = debug || blockingActive || coverActive,
             detectShelf = debug || coverActive,
         )
-        if (debug) logMatchesIfDue(detection, now)
+        logRuleMatches(detection, debug)
 
         val onShorts = detection.isOnShorts
         if (!coverActive) {
@@ -260,23 +265,45 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Debug-only rule trace. Throttled to the same cadence as the tree dump so a scroll
-     * burst cannot flood Logcat; the first match after a quiet period is logged with the
-     * matched rule, view ID/detail, and the node's screen bounds.
+     * Debug-only rule trace. A line is emitted when a match first appears or its rule,
+     * view ID, or detail changes, so a short-lived Shorts screen is never hidden behind a
+     * time-based throttle. The tree dump remains separately throttled.
      */
-    private fun logMatchesIfDue(detection: YouTubeDetection, now: Long) {
-        if (detection.shortsPlayer == null &&
-            detection.shortsTab == null &&
-            detection.shortsShelf == null
-        ) {
+    private fun logRuleMatches(detection: YouTubeDetection, debug: Boolean) {
+        if (!debug) {
+            resetRuleMatchLogState()
             return
         }
-        if (now - lastRuleLogAt < DEBUG_DUMP_INTERVAL_MS) return
-        lastRuleLogAt = now
-        detection.shortsPlayer?.let { logMatch("player", it) }
-        detection.shortsTab?.let { logMatch("tab", it) }
-        detection.shortsShelf?.let { logMatch("shelf", it) }
+
+        val player = detection.shortsPlayer
+        val playerKey = player?.logKey()
+        if (playerKey != lastPlayerLogKey) {
+            lastPlayerLogKey = playerKey
+            if (player != null) logMatch("player", player)
+        }
+
+        val tab = detection.shortsTab
+        val tabKey = tab?.logKey()
+        if (tabKey != lastTabLogKey) {
+            lastTabLogKey = tabKey
+            if (tab != null) logMatch("tab", tab)
+        }
+
+        val shelf = detection.shortsShelf
+        val shelfKey = shelf?.logKey()
+        if (shelfKey != lastShelfLogKey) {
+            lastShelfLogKey = shelfKey
+            if (shelf != null) logMatch("shelf", shelf)
+        }
     }
+
+    private fun resetRuleMatchLogState() {
+        lastPlayerLogKey = null
+        lastTabLogKey = null
+        lastShelfLogKey = null
+    }
+
+    private fun RuleMatch.logKey(): String = "$ruleName|${viewId ?: "-"}|$detail"
 
     private fun logMatch(kind: String, match: RuleMatch) {
         Log.d(
