@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Focus</string>
+    <string name="app_tagline">A quiet blocker for YouTube Shorts.</string>
+
+    <string name="accessibility_service_label">Focus Shorts blocker</string>
+    <string name="accessibility_service_description">Focus watches only YouTube and Instagram for the Shorts player, and presses Back once when Shorts opens. It does not change either app.</string>
+
+    <string name="service_on">Accessibility service is on</string>
+    <string name="service_off">Accessibility service is off</string>
+    <string name="service_on_detail">Focus can watch YouTube and Instagram for Shorts.</string>
+    <string name="service_off_detail">Enable Focus in Accessibility settings to start.</string>
+    <string name="open_accessibility_settings">Open accessibility settings</string>
+
+    <string name="block_shorts_title">Block YouTube Shorts</string>
+    <string name="block_shorts_description">Press Back once when the Shorts player opens. Normal videos and the home feed are left alone.</string>
+    <string name="debug_mode_title">Debug mode</string>
+    <string name="debug_mode_description">Write the YouTube/Instagram view tree to Logcat under FocusGuardDump.</string>
+
+    <string name="blocked_today_label">Shorts blocked today</string>
+    <string name="blocked_today_resets">Resets automatically at midnight.</string>
+
+    <string name="restricted_settings_title">Android 13+ sideload tip</string>
+    <string name="restricted_settings_body">If Android won\'t let you enable Focus under Accessibility, open Settings → Apps → Focus → ⋮ → Allow restricted settings, then try again.</string>
+
+    <string name="privacy_note">No internet permission. No analytics. Everything stays on this device.</string>
+</resources>
