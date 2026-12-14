@@ -6,6 +6,7 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
@@ -32,6 +33,7 @@ class ShortsShelfOverlay(private val service: AccessibilityService) {
     private var currentBounds: Rect? = null
     private var screenBounds = Rect()
     private var coverColor: Int = 0
+    private var nextAddAttemptUptimeMs = 0L
 
     val isShowing: Boolean
         get() = coverView != null
@@ -62,13 +64,17 @@ class ShortsShelfOverlay(private val service: AccessibilityService) {
 
         val existingView = coverView
         if (existingView == null) {
+            val now = SystemClock.uptimeMillis()
+            if (now < nextAddAttemptUptimeMs) return false
             val newView = View(service).apply { setBackgroundColor(coverColor) }
             try {
                 windowManager.addView(newView, buildLayoutParams(visibleBounds))
             } catch (error: RuntimeException) {
                 Log.w(TAG, "Could not add shelf overlay", error)
+                nextAddAttemptUptimeMs = now + ADD_RETRY_BACKOFF_MS
                 return false
             }
+            nextAddAttemptUptimeMs = 0L
             coverView = newView
             currentBounds = Rect(visibleBounds)
             if (debug) {
@@ -153,5 +159,6 @@ class ShortsShelfOverlay(private val service: AccessibilityService) {
 
     private companion object {
         const val TAG = "FocusGuard"
+        const val ADD_RETRY_BACKOFF_MS = 2_000L
     }
 }

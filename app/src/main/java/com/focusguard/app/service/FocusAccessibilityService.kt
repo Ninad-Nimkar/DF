@@ -344,8 +344,13 @@ class FocusAccessibilityService : AccessibilityService() {
         if (!shelfOverlay.isShowing) return
 
         val current = settings
-        if (!current.coverShortsShelf) {
-            hideOverlayIfShowing("cover toggle is off", current.debugMode)
+        if (!current.coverShortsShelf || current.isPaused()) {
+            val reason = if (!current.coverShortsShelf) {
+                "cover toggle is off"
+            } else {
+                "blocking is paused"
+            }
+            hideOverlayIfShowing(reason, current.debugMode)
             return
         }
 
