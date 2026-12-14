@@ -59,9 +59,14 @@ class FocusAccessibilityService : AccessibilityService() {
         serviceScope.launch {
             FocusPreferences.settings(this@FocusAccessibilityService).collect { updated ->
                 settings = updated
-                if (!updated.coverShortsShelf) {
+                if (!updated.coverShortsShelf || updated.isPaused()) {
+                    val reason = if (!updated.coverShortsShelf) {
+                        "cover toggle is off"
+                    } else {
+                        "blocking is paused"
+                    }
                     mainHandler.post {
-                        hideOverlayIfShowing("cover toggle is off", updated.debugMode)
+                        hideOverlayIfShowing(reason, updated.debugMode)
                     }
                 }
             }
@@ -158,8 +163,9 @@ class FocusAccessibilityService : AccessibilityService() {
         now: Long,
     ) {
         val debug = current.debugMode
-        val blockingActive = current.blockYoutubeShorts && !current.isPaused()
-        val coverActive = current.coverShortsShelf
+        val paused = current.isPaused()
+        val blockingActive = current.blockYoutubeShorts && !paused
+        val coverActive = current.coverShortsShelf && !paused
 
         if (debug) maybeDumpTree(root, Rules.YOUTUBE_PACKAGE, eventType, now)
 

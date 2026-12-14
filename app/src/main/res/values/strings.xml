@@ -16,7 +16,7 @@
     <string name="cover_shorts_shelf_title">Cover Shorts shelf</string>
     <string name="cover_shorts_shelf_description">Experimental. Covers the Shorts shelf on Home and related videos. Leave off for V1 behavior.</string>
     <string name="pause_blocking_title">Pause blocking for 15 minutes</string>
-    <string name="pause_blocking_description">Temporarily stop the automatic Back so you can watch a Short.</string>
+    <string name="pause_blocking_description">Temporarily stop the automatic Back and hide the shelf cover so you can watch a Short.</string>
     <string name="pause_remaining">Paused — %1$s remaining</string>
     <string name="debug_mode_title">Debug mode</string>
     <string name="debug_mode_description">Write the view tree, matched rules, and overlay events to Logcat under FocusGuardDump.</string>
