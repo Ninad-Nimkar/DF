@@ -1,8 +1,0 @@
-com.focusguard.app-pngs-0 C:\Users\Ninad\Documents\GitHub\ DF\app\build\generated\res\pngs\debug
-com.focusguard.app-updated_navigation_xml-1 C:\Users\Ninad\Documents\GitHub\ DF\app\build\generated\updated_navigation_xml\debug
-com.focusguard.app-packageDebugResources-2 C:\Users\Ninad\Documents\GitHub\ DF\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
-com.focusguard.app-packageDebugResources-3 C:\Users\Ninad\Documents\GitHub\ DF\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
-com.focusguard.app-debug-4 C:\Users\Ninad\Documents\GitHub\ DF\app\build\intermediates\merged_res\debug\mergeDebugResources
-com.focusguard.app-debug-5 C:\Users\Ninad\Documents\GitHub\ DF\app\src\debug\res
-com.focusguard.app-main-6 C:\Users\Ninad\Documents\GitHub\ DF\app\src\main\res
-gradleHome-0 C:\Users\Ninad\.gradle
