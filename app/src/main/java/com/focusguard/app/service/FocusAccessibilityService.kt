@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -196,10 +197,16 @@ class FocusAccessibilityService : AccessibilityService() {
             val shelfMatch = detection.shortsShelf
             if (shelfMatch == null) {
                 hideOverlayIfShowing("Shorts shelf not found", debug)
-            } else if (shelfOverlay.showOrUpdate(shelfMatch.bounds, debug)) {
-                scheduleOverlayWatchdog()
             } else {
-                cancelOverlayWatchdog()
+                val overlayBounds = shelfOverlayBounds(
+                    shelfMatch.bounds,
+                    detection.bottomNavBounds,
+                )
+                if (shelfOverlay.showOrUpdate(overlayBounds, debug)) {
+                    scheduleOverlayWatchdog()
+                } else {
+                    cancelOverlayWatchdog()
+                }
             }
         }
 
@@ -247,10 +254,23 @@ class FocusAccessibilityService : AccessibilityService() {
                         "${BACK_BURST_RESET_MS / 1_000}s",
                 )
             }
-            serviceScope.launch {
-                FocusPreferences.incrementBlockedToday(applicationContext)
-            }
         }
+    }
+
+    /**
+     * Shorts content can extend under YouTube's own bottom navigation bar. Stop the cover
+     * at the top of that bar so Home/Shorts/Subscriptions/You remain visible and usable.
+     */
+    private fun shelfOverlayBounds(shelfBounds: Rect, bottomNavBounds: Rect?): Rect {
+        val bounds = Rect(shelfBounds)
+        if (bottomNavBounds != null &&
+            bottomNavBounds.width() > 0 &&
+            bottomNavBounds.height() > 0 &&
+            Rect.intersects(bounds, bottomNavBounds)
+        ) {
+            bounds.bottom = bounds.bottom.coerceAtMost(bottomNavBounds.top)
+        }
+        return bounds
     }
 
     private fun maybeDumpTree(

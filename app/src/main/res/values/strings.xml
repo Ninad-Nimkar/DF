@@ -21,25 +21,6 @@
     <string name="debug_mode_title">Debug mode</string>
     <string name="debug_mode_description">Write the view tree, matched rules, and overlay events to Logcat under FocusGuardDump.</string>
 
-    <string name="stats_title">Stats</string>
-    <string name="blocked_today">Blocked today</string>
-    <string name="blocked_this_week">Blocked this week</string>
-    <string name="time_saved_today">Time saved today</string>
-    <string name="time_saved_this_week">Time saved this week</string>
-    <string name="stats_week_note">“This week” means the last 7 days, including today.</string>
-    <string name="duration_hours_minutes">%1$d h %2$d min</string>
-    <string name="duration_minutes_seconds">%1$d min %2$d sec</string>
-    <string name="duration_minutes">%1$d min</string>
-    <string name="duration_seconds">%1$d sec</string>
-    <string name="estimated_seconds_title">Estimated seconds per Short</string>
-    <string name="estimated_seconds_suffix">sec</string>
-    <string name="estimated_seconds_invalid">Enter a number from 1 to 600.</string>
-    <string name="reset_stats">Reset stats</string>
-    <string name="reset_stats_title">Reset stats?</string>
-    <string name="reset_stats_message">Clear all recorded blocks and time-saved estimates? This cannot be undone.</string>
-    <string name="reset_stats_confirm">Reset</string>
-    <string name="cancel">Cancel</string>
-
     <string name="restricted_settings_title">Android 13+ sideload tip</string>
     <string name="restricted_settings_body">If Android won\'t let you enable Focus under Accessibility, open Settings → Apps → Focus → ⋮ → Allow restricted settings, then try again.</string>
 

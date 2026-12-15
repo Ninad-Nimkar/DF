@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,32 +17,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,20 +38,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.focusguard.app.R
-import com.focusguard.app.data.BlockStats
-import com.focusguard.app.data.BlockStatsSummary
-import com.focusguard.app.data.DailyBlockCount
 import com.focusguard.app.data.FocusPreferences
 import com.focusguard.app.data.FocusSettings
-import com.focusguard.app.data.MAX_ESTIMATED_SECONDS_PER_SHORT
-import com.focusguard.app.data.MIN_ESTIMATED_SECONDS_PER_SHORT
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
@@ -76,15 +55,6 @@ fun FocusHomeScreen(serviceEnabled: Boolean) {
     val nowMs = rememberNowWhilePaused(settings.pauseUntilEpochMs)
     val pauseRemainingMs = (settings.pauseUntilEpochMs - nowMs).coerceAtLeast(0L)
     val isPaused = pauseRemainingMs > 0L
-
-    val today = rememberToday()
-    val summary = remember(settings.dailyCounts, today, settings.estimatedSecondsPerShort) {
-        BlockStats.summarize(
-            counts = settings.dailyCounts,
-            today = today,
-            estimatedSecondsPerShort = settings.estimatedSecondsPerShort,
-        )
-    }
 
     Scaffold { innerPadding ->
         Column(
@@ -139,19 +109,6 @@ fun FocusHomeScreen(serviceEnabled: Boolean) {
                 },
             )
 
-            StatsCard(
-                summary = summary,
-                estimatedSecondsPerShort = settings.estimatedSecondsPerShort,
-                onEstimatedSecondsChanged = { seconds ->
-                    scope.launch {
-                        FocusPreferences.setEstimatedSecondsPerShort(context, seconds)
-                    }
-                },
-                onResetStats = {
-                    scope.launch { FocusPreferences.resetStats(context) }
-                },
-            )
-
             InfoCard(
                 title = stringResource(R.string.restricted_settings_title),
                 body = stringResource(R.string.restricted_settings_body),
@@ -180,18 +137,6 @@ private fun rememberNowWhilePaused(pauseUntilEpochMs: Long): Long {
         }
     }
     return now
-}
-
-@Composable
-private fun rememberToday(): LocalDate {
-    var today by remember { mutableStateOf(LocalDate.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000L)
-            today = LocalDate.now()
-        }
-    }
-    return today
 }
 
 @Composable
@@ -329,241 +274,6 @@ private fun ToggleRow(
         }
         Spacer(modifier = Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun StatsCard(
-    summary: BlockStatsSummary,
-    estimatedSecondsPerShort: Int,
-    onEstimatedSecondsChanged: (Int) -> Unit,
-    onResetStats: () -> Unit,
-) {
-    var estimatedText by rememberSaveable { mutableStateOf(estimatedSecondsPerShort.toString()) }
-    var showResetDialog by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(estimatedSecondsPerShort) {
-        if (estimatedText.toIntOrNull() != estimatedSecondsPerShort) {
-            estimatedText = estimatedSecondsPerShort.toString()
-        }
-    }
-
-    val parsedEstimate = estimatedText.toIntOrNull()
-    val estimateIsValid = parsedEstimate != null &&
-        parsedEstimate in MIN_ESTIMATED_SECONDS_PER_SHORT..MAX_ESTIMATED_SECONDS_PER_SHORT
-
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.stats_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                StatTile(
-                    label = stringResource(R.string.blocked_today),
-                    value = summary.blockedToday.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    label = stringResource(R.string.blocked_this_week),
-                    value = summary.blockedThisWeek.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                StatTile(
-                    label = stringResource(R.string.time_saved_today),
-                    value = formatSavedTime(summary.secondsSavedToday),
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    label = stringResource(R.string.time_saved_this_week),
-                    value = formatSavedTime(summary.secondsSavedThisWeek),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            WeeklyChart(days = summary.lastSevenDays)
-
-            Text(
-                text = stringResource(R.string.stats_week_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            OutlinedTextField(
-                value = estimatedText,
-                onValueChange = { raw ->
-                    val digits = raw.filter { it.isDigit() }.take(4)
-                    estimatedText = digits
-                    val seconds = digits.toIntOrNull()
-                    if (seconds != null &&
-                        seconds in MIN_ESTIMATED_SECONDS_PER_SHORT..MAX_ESTIMATED_SECONDS_PER_SHORT &&
-                        seconds != estimatedSecondsPerShort
-                    ) {
-                        onEstimatedSecondsChanged(seconds)
-                    }
-                },
-                label = { Text(text = stringResource(R.string.estimated_seconds_title)) },
-                suffix = { Text(text = stringResource(R.string.estimated_seconds_suffix)) },
-                supportingText = {
-                    if (!estimateIsValid) {
-                        Text(text = stringResource(R.string.estimated_seconds_invalid))
-                    }
-                },
-                isError = !estimateIsValid,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedButton(
-                onClick = { showResetDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(text = stringResource(R.string.reset_stats))
-            }
-        }
-    }
-
-    if (showResetDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetDialog = false },
-            title = { Text(text = stringResource(R.string.reset_stats_title)) },
-            text = { Text(text = stringResource(R.string.reset_stats_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showResetDialog = false
-                        onResetStats()
-                    },
-                ) {
-                    Text(text = stringResource(R.string.reset_stats_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetDialog = false }) {
-                    Text(text = stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WeeklyChart(days: List<DailyBlockCount>) {
-    val maxCount = (days.maxOfOrNull { it.count } ?: 0).coerceAtLeast(1)
-    val today = days.lastOrNull()?.date
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        for (day in days) {
-            val isToday = day.date == today
-            val barHeight = 96.dp * (day.count.toFloat() / maxCount)
-            val label = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = day.count.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Box(
-                    modifier = Modifier.height(96.dp),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    if (day.count > 0) {
-                        Box(
-                            modifier = Modifier
-                                .width(18.dp)
-                                .height(barHeight)
-                                .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                .background(
-                                    if (isToday) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                    },
-                                ),
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isToday) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun formatSavedTime(seconds: Long): String {
-    val safeSeconds = seconds.coerceAtLeast(0L)
-    val hours = safeSeconds / 3_600L
-    val minutes = (safeSeconds % 3_600L) / 60L
-    val remainingSeconds = safeSeconds % 60L
-    return when {
-        hours > 0L -> stringResource(R.string.duration_hours_minutes, hours, minutes)
-        minutes > 0L && remainingSeconds > 0L -> stringResource(
-            R.string.duration_minutes_seconds,
-            minutes,
-            remainingSeconds,
-        )
-        minutes > 0L -> stringResource(R.string.duration_minutes, minutes)
-        else -> stringResource(R.string.duration_seconds, remainingSeconds)
     }
 }
 

@@ -22,6 +22,7 @@ data class YouTubeDetection(
     val shortsPlayer: RuleMatch? = null,
     val shortsTab: RuleMatch? = null,
     val shortsShelf: RuleMatch? = null,
+    val bottomNavBounds: Rect? = null,
 ) {
     val isOnShorts: Boolean
         get() = shortsPlayer != null || shortsTab != null
@@ -57,6 +58,8 @@ class YouTubeHandler : AppHandler {
         if (!detectShorts && !detectShelf) return YouTubeDetection()
 
         val shelfCandidates = mutableListOf<ShelfCandidate>()
+        val shortsCardBounds = mutableListOf<Rect>()
+        var bottomNavBounds: Rect? = null
         var playerMatch: RuleMatch? = null
         var tabMatch: RuleMatch? = null
         var playerSupportHits = 0
@@ -94,6 +97,22 @@ class YouTubeHandler : AppHandler {
                     shelfCandidates.add(ShelfCandidate(node, shelfMatch))
                     keepNode = true
                 }
+                if (node.matchesShortsCardDescription()) {
+                    val cardBounds = Rect()
+                    node.getBoundsInScreen(cardBounds)
+                    if (cardBounds.width() > 0 && cardBounds.height() > 0) {
+                        shortsCardBounds.add(cardBounds)
+                    }
+                }
+                if (bottomNavBounds == null &&
+                    node.resourceIdName() in Rules.YOUTUBE_BOTTOM_NAV_VIEW_IDS
+                ) {
+                    val navBounds = Rect()
+                    node.getBoundsInScreen(navBounds)
+                    if (navBounds.width() > 0 && navBounds.height() > 0) {
+                        bottomNavBounds = navBounds
+                    }
+                }
             }
             return keepNode
         }
@@ -122,7 +141,7 @@ class YouTubeHandler : AppHandler {
             }
         }
 
-        val shelfMatch = if (detectShelf && shelfCandidates.isNotEmpty()) {
+        val containerMatch = if (detectShelf && shelfCandidates.isNotEmpty()) {
             try {
                 selectShelfMatch(shelfCandidates)
             } finally {
@@ -133,11 +152,17 @@ class YouTubeHandler : AppHandler {
         } else {
             null
         }
+        val shelfMatch = containerMatch ?: if (detectShelf) {
+            unionShortsCards(shortsCardBounds)
+        } else {
+            null
+        }
 
         return YouTubeDetection(
             shortsPlayer = playerMatch,
             shortsTab = tabMatch,
             shortsShelf = shelfMatch,
+            bottomNavBounds = bottomNavBounds,
         )
     }
 
@@ -163,6 +188,27 @@ class YouTubeHandler : AppHandler {
             chosen.match.bounds.contains(other.match.bounds)
         }
         return if (everyOtherIsNested) chosen.match else null
+    }
+
+    /**
+     * Fallback for YouTube builds that expose no shelf container ID: individual Shorts cards
+     * are identified by their " - play Short" accessibility-label suffix, and the cover is
+     * drawn over their combined visible bounds. One card alone is too ambiguous to cover, so
+     * at least YOUTUBE_SHORTS_ITEM_MIN_CARDS are required.
+     */
+    private fun unionShortsCards(cardBounds: List<Rect>): RuleMatch? {
+        if (cardBounds.size < Rules.YOUTUBE_SHORTS_ITEM_MIN_CARDS) return null
+        val union = Rect(cardBounds.first())
+        for (index in 1 until cardBounds.size) {
+            union.union(cardBounds[index])
+        }
+        if (union.width() <= 0 || union.height() <= 0) return null
+        return RuleMatch(
+            ruleName = "YOUTUBE_SHORTS_ITEM_CONTENT_DESCRIPTION_SUFFIXES",
+            viewId = null,
+            detail = "cards=${cardBounds.size}",
+            bounds = union,
+        )
     }
 
     private fun AccessibilityNodeInfo.strongShortsPlayerMatch(): RuleMatch? {
@@ -205,6 +251,13 @@ class YouTubeHandler : AppHandler {
 
     private fun AccessibilityNodeInfo.isSelectedShortsTab(): Boolean =
         isSelected && resourceIdName() in Rules.YOUTUBE_SHORTS_TAB_VIEW_IDS
+
+    private fun AccessibilityNodeInfo.matchesShortsCardDescription(): Boolean {
+        val suffixes = Rules.YOUTUBE_SHORTS_ITEM_CONTENT_DESCRIPTION_SUFFIXES
+        if (suffixes.isEmpty()) return false
+        val description = contentDescription?.toString()?.trim() ?: return false
+        return suffixes.any { suffix -> description.endsWith(suffix, ignoreCase = true) }
+    }
 
     /**
      * Checks descendants of a shelf candidate for corroborating visible cells. Descendant

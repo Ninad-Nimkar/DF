@@ -92,6 +92,29 @@ object Rules {
     const val YOUTUBE_SHORTS_SHELF_MIN_SUPPORTING_NODES = 1
 
     // CANDIDATES, VERIFY ON DEVICE.
+    // Fallback for the common case where YouTube exposes no shelf container view ID at all:
+    // individual Shorts cards in a shelf expose labels ending in " - play Short" (English
+    // UI, observed on YouTube 20.10.41). These are suffixes, matched case-insensitively;
+    // punctuation before the words is intentionally not part of the rule.
+    // At least YOUTUBE_SHORTS_ITEM_MIN_CARDS visible cards are required before the cover is
+    // calculated from their combined bounds.
+    // Examples from observed nodes:
+    //   "#animatedcartoon - play Short"
+    //   "Practice session ... - play Short"
+    val YOUTUBE_SHORTS_ITEM_CONTENT_DESCRIPTION_SUFFIXES: Set<String> = setOf(
+        "play Short",
+    )
+    const val YOUTUBE_SHORTS_ITEM_MIN_CARDS = 2
+
+    // CANDIDATES, VERIFY ON DEVICE.
+    // The app's own bottom navigation bar (observed as "pivot_bar" on YouTube 20.10.41).
+    // Shelf-cover bounds are clipped to stop above this bar so the Home/Shorts tabs remain
+    // visible and usable while the shelf is covered.
+    val YOUTUBE_BOTTOM_NAV_VIEW_IDS: Set<String> = setOf(
+        "pivot_bar",
+    )
+
+    // CANDIDATES, VERIFY ON DEVICE.
     // Optional extra strong shelf signals. Keep empty unless a description/class has been
     // confirmed to identify the whole shelf container and nothing else. The bottom-tab
     // "Shorts" description is NOT player/shelf container evidence.
