@@ -433,6 +433,27 @@ prove accessibility behavior.
 - [ ] **Selector verification:** confirm every shelf/tab selector on your YouTube version
   via Debug mode; update `Rules.kt` and retest. Remember all seeded selectors are candidates.
 
+## Smoke test performed on an emulator
+
+This is not a substitute for testing on your phone, but the following paths were exercised
+on an API 36 `google_apis_playstore` emulator with YouTube `20.10.41`:
+
+- Installed and launched the debug APK; the Compose screen rendered and the service status
+  changed to on after enabling Focus.
+- Debug mode produced `FocusGuardDump` tree and rule-match logs. The tree showed
+  `reel_recycler` / `reel_player_page_container` on Shorts and a selected "Shorts"
+  bottom-navigation button.
+- Tapping the Shorts bottom tab logged
+  `rule matched kind=player rule=YOUTUBE_SHORTS_VIEW_IDS ... detail=reel_recycler`, then
+  `GLOBAL_ACTION_BACK=true`. The UI then showed YouTube Home again with Home selected.
+  The existing V1 rule therefore handled the bottom-tab route on that version; no separate
+  tab rule was required to make it work. The selected-tab fallback in `Rules.kt` remains a
+  candidate safety net for versions where the player IDs disappear.
+
+Not exercised in that run: shelf matching and the shelf cover (the signed-out emulator home
+feed had no Shorts shelf), pause expiry/countdown, accumulated stats across dates, dark/light
+cover colors, touch-through scroll smoothness, or behavior on your physical phone.
+
 ## Known limitations
 
 - **Candidates are not verified.** Player selectors came from public Shorts blockers, and
@@ -478,9 +499,11 @@ prove accessibility behavior.
   handler.
 - **Accessibility services are best-effort.** OEM battery savers can disable or kill the
   service in the background. Focus does not request a battery-optimization exemption.
-- **No device/emulator runtime tests are included here.** The debug APK builds and passes
-  Android Lint in this workspace; runtime behavior, overlay alignment, touch-through
-  smoothness, and YouTube selectors still require phone verification.
+- **No automated runtime tests are included here.** The debug APK builds and passes Android
+  Lint, and a manual API 36 emulator smoke test covered launch, service binding, Debug
+  logging, and V1 Shorts-tab blocking. Shelf overlay alignment, touch-through smoothness,
+  pause expiry, stats date rollover, and your phone's YouTube selectors still require
+  physical-device verification.
 
 ## Seed selector sources
 
