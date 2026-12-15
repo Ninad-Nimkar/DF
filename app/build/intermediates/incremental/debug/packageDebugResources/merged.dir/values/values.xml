@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#1B1F3B</color>
+    <color name="shorts_shelf_cover">#FFF5FBF9</color>
+    <string name="accessibility_service_description">Focus watches only YouTube and Instagram. It presses Back when the YouTube Shorts player opens and can optionally cover the Shorts shelf. It does not change either app.</string>
+    <string name="accessibility_service_label">Focus Shorts blocker</string>
+    <string name="app_name">Focus</string>
+    <string name="app_tagline">A quiet blocker for YouTube Shorts.</string>
+    <string name="block_shorts_description">Press Back once when the Shorts player opens. Normal videos and the home feed are left alone.</string>
+    <string name="block_shorts_title">Block YouTube Shorts</string>
+    <string name="blocked_this_week">Blocked this week</string>
+    <string name="blocked_today">Blocked today</string>
+    <string name="cancel">Cancel</string>
+    <string name="cover_shorts_shelf_description">Experimental. Covers the Shorts shelf on Home and related videos. Leave off for V1 behavior.</string>
+    <string name="cover_shorts_shelf_title">Cover Shorts shelf</string>
+    <string name="debug_mode_description">Write the view tree, matched rules, and overlay events to Logcat under FocusGuardDump.</string>
+    <string name="debug_mode_title">Debug mode</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_minutes_seconds">%1$d min %2$d sec</string>
+    <string name="duration_seconds">%1$d sec</string>
+    <string name="estimated_seconds_invalid">Enter a number from 1 to 600.</string>
+    <string name="estimated_seconds_suffix">sec</string>
+    <string name="estimated_seconds_title">Estimated seconds per Short</string>
+    <string name="open_accessibility_settings">Open accessibility settings</string>
+    <string name="pause_blocking_description">Temporarily stop the automatic Back and hide the shelf cover so you can watch a Short.</string>
+    <string name="pause_blocking_title">Pause blocking for 15 minutes</string>
+    <string name="pause_remaining">Paused — %1$s remaining</string>
+    <string name="privacy_note">No internet permission. No analytics. Everything stays on this device.</string>
+    <string name="reset_stats">Reset stats</string>
+    <string name="reset_stats_confirm">Reset</string>
+    <string name="reset_stats_message">Clear all recorded blocks and time-saved estimates? This cannot be undone.</string>
+    <string name="reset_stats_title">Reset stats?</string>
+    <string name="restricted_settings_body">If Android won\'t let you enable Focus under Accessibility, open Settings → Apps → Focus → ⋮ → Allow restricted settings, then try again.</string>
+    <string name="restricted_settings_title">Android 13+ sideload tip</string>
+    <string name="service_off">Accessibility service is off</string>
+    <string name="service_off_detail">Enable Focus in Accessibility settings to start.</string>
+    <string name="service_on">Accessibility service is on</string>
+    <string name="service_on_detail">Focus can watch YouTube and Instagram for Shorts.</string>
+    <string name="stats_title">Stats</string>
+    <string name="stats_week_note">“This week” means the last 7 days, including today.</string>
+    <string name="time_saved_this_week">Time saved this week</string>
+    <string name="time_saved_today">Time saved today</string>
+    <style name="Theme.Focus" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
